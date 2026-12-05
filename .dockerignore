@@ -1,0 +1,13 @@
+__pycache__/
+*.pyc
+*.pyo
+.git/
+.gitignore
+.DS_Store
+transcripts/
+tests/
+docs/
+assets/fillers/
+config/.env
+deploy/.env.runtime
+*.log

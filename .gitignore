@@ -1,0 +1,22 @@
+config/.env
+transcripts/
+__pycache__/
+*.pyc
+*.pyo
+.env
+*.log
+.DS_Store
+
+# Despliegue: el env de runtime lleva claves reales, nunca se versiona.
+deploy/.env.runtime
+deploy/.env.runtime.*
+
+# Benchmark STT: audio de la voz de un hablante y resultados con transcripciones (no versionar)
+tests/stt-benchmark/stt/clips/
+tests/stt-benchmark/stt/res_*.json
+tests/stt-benchmark/stt/clips.json
+tests/stt-benchmark/results_streams/
+tests/stt-benchmark/__pycache__/
+
+tests/latency/out/
+assets/fillers/

@@ -1,0 +1,22 @@
+# Traefik (Dokploy) · file provider
+# Destino en el VPS: /etc/dokploy/traefik/dynamic/nix-voice.yml
+http:
+  routers:
+    nix-voice-web:
+      rule: Host(`nix.example.com`)
+      entryPoints: [web]
+      middlewares: [redirect-to-https@file]
+      service: nix-voice
+    nix-voice-websecure:
+      # Solo se expone lo que Twilio y la sonda necesitan. /transcripts, /recordings,
+      # /call* y la raíz NO son accesibles desde Internet (Traefik responde 404).
+      rule: Host(`nix.example.com`) && (PathPrefix(`/voice`) || Path(`/healthz`))
+      entryPoints: [websecure]
+      service: nix-voice
+      tls:
+        certResolver: letsencrypt
+  services:
+    nix-voice:
+      loadBalancer:
+        servers:
+          - url: "http://172.18.0.1:8798"

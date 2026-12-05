@@ -1,0 +1,45 @@
+# Nix Voice System en un VPS (Docker Compose)
+#
+# El puerto 8798 del host debe estar libre.
+# Se publica SOLO en 172.18.0.1 (docker_gwbridge): el gateway del overlay de Swarm
+# (10.0.1.1) no es el host y produce 502 desde Traefik.
+services:
+  nix-voice:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+    image: nix-voice:latest
+    container_name: nix-voice
+    restart: unless-stopped
+    ports:
+      - "172.18.0.1:8798:8080"
+    env_file:
+      - .env.runtime
+    volumes:
+      - nix-transcripts:/app/transcripts
+      - nix-fillers:/app/assets/fillers
+    # Un VPS pequeño compartido con otros contenedores puede ir justo de memoria. 512m da holgura a los
+    # websockets de Twilio/AssemblyAI/ElevenLabs sin 128m, que basta para los bridges
+    # ligeros pero no para fan-out de websockets.
+    mem_limit: 512m
+    cpus: 1.0
+    pids_limit: 256
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    logging:
+      driver: json-file
+      options:
+        max-size: "5m"
+        max-file: "3"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:8080/healthz', timeout=3)"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+
+volumes:
+  nix-transcripts:
+  nix-fillers:

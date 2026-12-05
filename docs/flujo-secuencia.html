@@ -1,0 +1,377 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nix Voice System · diagrama de secuencia</title>
+<style>
+  :root{
+    --bg:#0d1117; --bg2:#121922; --card:#151d27; --line:#243040; --line2:#324256;
+    --tx:#e6edf3; --tx2:#9fb0c3; --tx3:#6f8199;
+    --tw:#f0883e; --stt:#4aa8ff; --llm:#a371f7; --tts:#3fb950; --warn:#e3b341; --bad:#f85149;
+    --mono:ui-monospace,SFMono-Regular,"SF Mono",Menlo,Consolas,monospace;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:linear-gradient(180deg,#0b0f14,var(--bg) 260px);color:var(--tx);
+    font:15px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",Inter,Roboto,sans-serif;-webkit-font-smoothing:antialiased}
+  .wrap{max-width:1220px;margin:0 auto;padding:40px 22px 80px}
+  header h1{font-size:26px;margin:0 0 8px;letter-spacing:-.02em}
+  header p{margin:0;color:var(--tx2);font-size:14px;max-width:80ch}
+  .meta{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
+  .chip{font:12px/1 var(--mono);color:var(--tx2);background:var(--bg2);border:1px solid var(--line);padding:7px 10px;border-radius:999px}
+  .chip b{color:var(--tx);font-weight:600}
+  h2{font-size:13px;text-transform:uppercase;letter-spacing:.1em;color:var(--tx3);margin:46px 0 14px;font-weight:600}
+  .panel{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 18px}
+  .legend{display:flex;flex-wrap:wrap;gap:16px;font-size:13px;color:var(--tx2);margin-bottom:10px}
+  .legend span{display:inline-flex;align-items:center;gap:7px}
+  .dot{width:9px;height:9px;border-radius:3px;display:inline-block}
+  svg{display:block;width:100%;height:auto;overflow:visible}
+  .scroll{overflow-x:auto;overflow-y:hidden;-webkit-overflow-scrolling:touch}
+  .scroll>svg{min-width:980px}
+  .scroll.bars>svg{min-width:680px}
+  svg text{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Inter,sans-serif;fill:var(--tx)}
+  .tabs{display:flex;gap:6px;margin-bottom:14px;flex-wrap:wrap}
+  .tabs button{font:13px/1 inherit;color:var(--tx2);background:var(--bg2);border:1px solid var(--line);padding:9px 14px;border-radius:8px;cursor:pointer}
+  .tabs button[aria-selected="true"]{color:var(--tx);background:#1d2735;border-color:var(--line2)}
+  table{width:100%;border-collapse:collapse;font-size:13.5px}
+  th,td{text-align:left;padding:10px 12px;border-bottom:1px solid var(--line);vertical-align:top}
+  th{font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--tx3);font-weight:600}
+  td.num,th.num{text-align:right;font-family:var(--mono);font-size:12.5px;white-space:nowrap}
+  tbody tr:last-child td{border-bottom:none}
+  .ok{color:var(--tts)} .bad{color:var(--bad)} .warn{color:var(--warn)}
+  .note{font-size:13px;color:var(--tx2);margin:12px 0 0}
+  code{font-family:var(--mono);font-size:12.5px;background:#1b2431;padding:1.5px 5px;border-radius:4px;color:#c9d7e6}
+  .grid2{display:grid;grid-template-columns:1.15fr 1fr;gap:16px}
+  @media(max-width:900px){.grid2{grid-template-columns:1fr}.wrap{padding:26px 12px 60px}}
+  ul.tight{margin:6px 0 0;padding-left:18px;color:var(--tx2);font-size:14px}
+  ul.tight li{margin:6px 0}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <h1>Nix Voice System · diagrama de secuencia</h1>
+  <p>Una llamada real de punta a punta: Twilio Media Streams → AssemblyAI → Groq → ElevenLabs. Trazado línea a línea contra <code>src/nix_streams.py</code> (commit <code>cbaa8f7</code>) y validado con el simulador el 24-nov.</p>
+  <div class="meta">
+    <span class="chip">servicio <b>:8080</b></span>
+    <span class="chip">rama <b>feat/streams-stt-assemblyai-21nov</b></span>
+    <span class="chip">STT <b>assemblyai-stt-3-7-realtime-agent</b></span>
+    <span class="chip">LLM <b>openai/gpt-oss-120b</b></span>
+    <span class="chip">TTS <b>eleven_flash_v2_5 · Vanessa</b></span>
+  </div>
+</header>
+
+<h2>1 · Secuencia de una llamada</h2>
+<div class="panel">
+  <div class="legend">
+    <span><i class="dot" style="background:var(--tw)"></i>Twilio</span>
+    <span><i class="dot" style="background:var(--stt)"></i>AssemblyAI</span>
+    <span><i class="dot" style="background:var(--llm)"></i>Groq</span>
+    <span><i class="dot" style="background:var(--tts)"></i>ElevenLabs</span>
+    <span><i class="dot" style="background:var(--warn)"></i>latencia medida</span>
+  </div>
+  <div class="scroll"><svg id="seq" role="img" aria-label="Diagrama de secuencia de una llamada de Nix"></svg></div>
+</div>
+
+<h2>2 · Latencia real por turno · llamada CA3cfa12…, 23-nov</h2>
+<div class="panel">
+  <div class="tabs" role="tablist" id="tabs">
+    <button role="tab" aria-selected="true" data-k="endpoint">cierre de STT</button>
+    <button role="tab" aria-selected="false" data-k="llm">LLM</button>
+    <button role="tab" aria-selected="false" data-k="tts">TTS 1.er byte</button>
+    <button role="tab" aria-selected="false" data-k="total">fin de voz → audio</button>
+  </div>
+  <div class="scroll bars"><svg id="bars" role="img" aria-label="Latencia por turno"></svg></div>
+  <p class="note" id="bars-note"></p>
+</div>
+
+<h2>3 · Verificación de hoy con el simulador (24-nov)</h2>
+<div class="grid2">
+  <div class="panel">
+    <table>
+      <thead><tr><th>Escenario</th><th class="num">LLM</th><th class="num">relleno</th><th class="num">fin de voz → audio</th></tr></thead>
+      <tbody>
+        <tr><td>Groq real, respuesta rápida</td><td class="num">443–615 ms</td><td class="num ok">no suena</td><td class="num">1,58–1,76 s</td></tr>
+        <tr><td>Mock 1,6 s (LLM lento)</td><td class="num">1 605–1 609 ms</td><td class="num warn">+900 / +903 ms</td><td class="num">2,61–2,81 s</td></tr>
+        <tr><td>Mock 0,25 s (LLM rápido)</td><td class="num">255–260 ms</td><td class="num ok">no suena</td><td class="num">1,35–1,47 s</td></tr>
+      </tbody>
+    </table>
+    <p class="note">El relleno se dispara a los 900 ms <em>solo si</em> <code>reply_ready</code> sigue en falso y no ha salido audio. Con LLM rápido no suena — que era el defecto de la versión a 600 ms.</p>
+  </div>
+  <div class="panel">
+    <p style="margin:0 0 6px;font-size:11px;color:var(--tx3);text-transform:uppercase;letter-spacing:.08em">Hallazgos</p>
+    <ul class="tight">
+      <li><b class="ok">Hedge de Groq:</b> «Groq lento (&gt; 900 ms): lanzo petición de respaldo» en ambos turnos lentos.</li>
+      <li><b class="ok">Remate de despedida:</b> «Gracias, Nix. Chao.» → «Chao, cuídate. <b>Mil quinientos.</b>»</li>
+      <li><b class="ok">Turno 9 sin relleno:</b> al contener «chao» el guard de <code>DESPEDIDAS</code> lo suprime.</li>
+      <li><b class="bad">Alucinación de tarifas sigue viva:</b> «entre 0,05 y 0,20 USD por minuto» ante la pregunta de costos.</li>
+      <li><b class="bad">VAD del servidor:</b> el turno 4 dio 5 ms de cierre de STT cuando la mediana de la llamada es 844 ms.</li>
+      <li><b class="warn">El simulador subestima ~0,3 s:</b> no incluye la red de Twilio/ngrok.</li>
+    </ul>
+  </div>
+</div>
+
+<h2>4 · Por qué el diagrama es así</h2>
+<div class="panel">
+  <ul class="tight">
+    <li><b>Media Streams, no <code>&lt;Gather&gt;</code>:</b> el audio viaja en el mismo WebSocket (mulaw 8 kHz, 160 B = 20 ms), así que desaparece la espera de reconocimiento de fin de frase de Twilio (~2,7 s del flujo viejo).</li>
+    <li><b>TTS por WebSocket multi-context persistente:</b> por frase se manda <code>text</code> + <code>flush</code> + <code>close_context</code>; <code>isFinal</code> cierra la cola. Si el WS no está listo o falla sin audio, cae a REST (645 → ~270 ms el primer byte).</li>
+    <li><b>Dos detectores de voz distintos:</b> el servidor mide energía (<code>audioop.rms &gt; 400</code>) solo para anclar <code>t_last_voice</code> y calcular la latencia; el cierre real del turno lo decide AssemblyAI con <code>end_of_turn</code>.</li>
+    <li><b>Barge-in</b> por <code>SpeechStarted</code>, con respaldo en un <code>Turn</code> parcial de ≥ 2 palabras: cancela la respuesta, vacía marcas y manda <code>clear</code>.</li>
+    <li><b>Especulación implementada pero apagada</b> (<code>NIX_SPEC_MS=0</code>): 0 aciertos y 16 descartes en 8 turnos.</li>
+    <li><b>Sesión por llamada, sin estado global:</b> la clase <code>Session</code> guarda historial, colas y tareas; <code>cleanup()</code> lo cierra todo y escribe <code>transcripts/&lt;CallSid&gt;.spans.jsonl</code>.</li>
+  </ul>
+</div>
+
+<p class="note" style="margin-top:28px">Fuente de verdad: <code>src/nix_streams.py</code>, <code>PROJECT.md</code> y <code>transcripts/CA3cfa12294dbf79975fb841c753fa86e8.spans.jsonl</code>. Sección 2: valores medidos por turno. Sección 3: simulador local en <code>:8081–8083</code> con Groq mockeado.</p>
+</div>
+
+<script>
+(function(){
+const NS='http://www.w3.org/2000/svg';
+const mk=(t,a)=>{const n=document.createElementNS(NS,t);for(const k in a)n.setAttribute(k,a[k]);return n;};
+const txt=(x,y,s,cls,anchor)=>{const t=mk('text',{x:x,y:y,class:cls,'text-anchor':anchor||'middle'});t.textContent=s;return t;};
+const label=(x,y,s,anchor)=>{                 // texto con fondo que tapa las líneas de vida
+  const w=s.length*CW_CHAR+10;
+  const bx=anchor==='end'?x-w:x-5;
+  const r=mk('rect',{x:bx,y:y-11,width:w,height:15,rx:3,fill:'#151d27'});
+  const t=txt(x,y,s,'step-tx',anchor);
+  return [r,t];
+};
+
+/* ---------- 1. diagrama de secuencia ---------- */
+const seq=document.getElementById('seq');
+const W=1220, PADL=14;
+const ACT=[
+ {n:'Persona',    s:'teléfono',        x: 80, c:'var(--tw)'},
+ {n:'Twilio',  s:'Media Streams',   x:264, c:'var(--tw)'},
+ {n:'Nix',     s:'FastAPI :8080',   x:472, c:'var(--tx2)'},
+ {n:'AssemblyAI',s:'STT · realtime',x:676, c:'var(--stt)'},
+ {n:'Groq',    s:'gpt-oss-120b',   x:868, c:'var(--llm)'},
+ {n:'ElevenLabs',s:'TTS · flash',  x:1062, c:'var(--tts)'}
+];
+const BOXW=134, HEAD=28, TOP=88;
+
+/* pasos: [de, a(-1 = nota interna), etiqueta] */
+const PH=[
+ ['apertura de la llamada', [
+  [0,1,'marca al +1XXXXXXXXXX'],
+  [1,2,'POST /voice/streams/incoming (webhook)'],
+  [-1,2,'caller_allowed(From) · si no → Say + Hangup'],
+  [2,1,'TwiML <Connect><Stream url=wss://…/voice/streams/ws>'],
+  [1,2,'WS start · callSid, caller, mediaFormat mulaw 8 kHz']
+ ]],
+ ['arranque de la sesión', [
+  [-1,2,'Session(): load_keys · warm_groq · load_fillers · stt_loop · time_limit'],
+  [2,3,'WS …/v3/ws?speech_model=…-agent&language_codes=es'],
+  [-1,2,'1008 → backoff 8/15/25/40 s · rechazo mulaw → pcm_s16le'],
+  [3,2,'Begin · sesión de STT lista'],
+  [2,5,'WS multi-stream-input (Vanessa, ulaw_8000)'],
+  [2,1,'saludo GREETING en tramas de 20 ms + mark greet']
+ ]],
+ ['un turno de conversación', [
+  [0,1,'habla'],
+  [1,2,'media · 20 ms mulaw'],
+  [-1,2,'on_media: rms>400 → t_last_voice · audio_q'],
+  [2,3,'audio hacia STT (bloques ≥ 400 B)'],
+  [3,2,'Turn parcial (no end_of_turn) → partial_text'],
+  [3,2,'Turn end_of_turn → on_end_of_turn(text)'],
+  [2,4,'POST chat/completions · reasoning_effort=low · últimos 10 mensajes'],
+  [-1,2,'hedge: si > 900 ms, 2.ª petición y gana la primera'],
+  [4,2,'respuesta de 1–2 frases'],
+  [2,5,'synth(texto): flush + close_context'],
+  [5,2,'chunks de audio mulaw (1.er byte ~270 ms)'],
+  [2,1,'media: primer audio enviado → write_span(turn)'],
+  [1,0,'se oye la voz de Nix']
+ ]],
+ ['despedida y cierre', [
+  [0,1,'«chao» (está en DESPEDIDAS)'],
+  [1,2,'Turn end_of_turn → es_despedida = True'],
+  [2,5,'despedida por TTS'],
+  [-1,2,'_remate: 800 ms de silencio (0xFF) como tramo aparte'],
+  [2,5,'CIERRE_CHISTE → «Mil quinientos.»'],
+  [2,1,'mark resp · close_after_mark'],
+  [1,2,'mark recibida → done.set()'],
+  [-1,2,'cleanup: Terminate a STT, cerrar EL, guardar spans'],
+  [1,0,'cuelga']
+ ]]
+];
+
+/* --- layout: altura de fila según el texto que lleva --- */
+const CW_CHAR=5.75;          // ancho medio de carácter a 11.5 px
+const LH=15;                 // interlineado de una fila de texto
+const ROW_GAP=12;
+
+function wrap(str,maxpx){
+  const maxc=Math.max(12,Math.floor(maxpx/CW_CHAR));
+  const words=str.split(' ');
+  const out=[]; let cur='';
+  words.forEach(function(w){
+    if(!cur){cur=w;return;}
+    if((cur+' '+w).length<=maxc){cur+=' '+w;}
+    else{out.push(cur);cur=w;}
+  });
+  if(cur)out.push(cur);
+  return out;
+}
+
+const layout=[];   // {kind:'phase'|'msg'|'note', ...}
+PH.forEach(function(p,i){
+  layout.push({kind:'phase',label:p[0],band:i});
+  p[1].forEach(function(it){
+    const isNote = it[0]===-1 || it[1]===-1;
+    layout.push({kind:isNote?'note':'msg',from:it[0],to:it[1],label:it[2]});
+  });
+});
+
+let y=TOP+10, g=0;
+layout.forEach(function(r){
+  if(r.kind==='phase'){ r.y=y; r.h=32; y+=r.h+6; return; }
+  if(r.kind==='msg'){
+    const f=ACT[r.from], t=ACT[r.to];
+    const room=Math.abs(t.x-f.x)-46;   // margen para la punta y el padding del fondo
+    r.lines=wrap(r.label,room);
+  }else{
+    const a=ACT[r.from===-1?r.to:r.from];
+    r.lines=wrap(r.label, W-(a.x+72)-PADL-10);
+  }
+  r.h=r.lines.length*LH+ROW_GAP+6;
+  r.y=y; y+=r.h;
+});
+const H=y+14;
+seq.setAttribute('viewBox','0 0 '+W+' '+H);
+
+/* fondos alternos por fase */
+let bandTop=TOP+6;
+layout.forEach(function(r,i){
+  if(r.kind!=='phase')return;
+  let end=H-6;
+  for(let j=i+1;j<layout.length;j++){ if(layout[j].kind==='phase'){end=layout[j].y-4;break;} }
+  r.end=end;
+  seq.appendChild(mk('rect',{x:PADL,y:bandTop,width:W-PADL*2,height:end-bandTop,rx:9,
+    fill:r.band%2?'#ffffff07':'#ffffff04',stroke:'#ffffff08','stroke-width':1}));
+  seq.appendChild(mk('rect',{x:PADL,y:bandTop,width:4,height:end-bandTop,rx:2,fill:'var(--line2)'}));
+  bandTop=end+8;
+});
+
+/* cabeceras de los actores */
+ACT.forEach(function(a){
+  const bx=a.x-BOXW/2;
+  seq.appendChild(mk('rect',{x:bx,y:HEAD,width:BOXW,height:44,rx:9,fill:'var(--bg2)',stroke:'var(--line2)','stroke-width':1.4}));
+  seq.appendChild(mk('rect',{x:bx,y:HEAD,width:BOXW,height:3,rx:2,fill:a.c}));
+  seq.appendChild(txt(a.x,HEAD+23,a.n,'actor-tx'));
+  seq.appendChild(txt(a.x,HEAD+38,a.s,'sub'));
+  seq.appendChild(mk('line',{x1:a.x,y1:TOP,x2:a.x,y2:H-8,stroke:'var(--line2)','stroke-width':1.4,'stroke-dasharray':'4 6'}));
+});
+
+/* filas */
+let n=0;
+layout.forEach(function(r){
+  if(r.kind==='phase'){
+    seq.appendChild(txt(PADL+16,r.y+20,r.label,'phase','start'));
+    return;
+  }
+  n++;
+  const yArrow=r.y+r.lines.length*LH+2;   // la flecha va al pie de la fila
+  const yTop=r.y+11;                      // la 1.ª línea de texto, encima
+  if(r.kind==='msg'){
+    const f=ACT[r.from], t=ACT[r.to];
+    const dir=t.x>f.x?1:-1;
+    const x1=f.x+dir*4, x2=t.x-dir*11;
+    seq.appendChild(mk('line',{x1:x1,y1:yArrow,x2:x2,y2:yArrow,stroke:f.c,'stroke-width':1.9}));
+    seq.appendChild(mk('path',{d:'M '+x2+' '+yArrow+' l '+(-dir*9)+' -4.5 l 0 9 z',fill:t.c}));
+    const lx=Math.min(x1,x2)+10;
+    r.lines.forEach(function(ln,k){
+      label(lx,yTop+k*LH,ln,'start').forEach(function(e){seq.appendChild(e);});
+    });
+  }else{
+    const a=ACT[r.from===-1?r.to:r.from];
+    const bx=a.x-8, by=r.y+2, bw=64, bh=r.lines.length*LH;
+    seq.appendChild(mk('rect',{x:bx,y:by,width:bw,height:bh,rx:5,fill:'#0f1620',stroke:a.c,'stroke-width':1.4,'stroke-dasharray':'4 3'}));
+    seq.appendChild(mk('path',{d:'M '+(bx+bw-4)+' '+(by+bh/2-4)+' l 9 4 l -9 4 z',fill:a.c}));
+    r.lines.forEach(function(ln,k){
+      label(bx+bw+16,by+12+k*LH,ln,'start').forEach(function(e){seq.appendChild(e);});
+    });
+  }
+  seq.appendChild(txt(PADL+16,r.y+15,String(n),'num','start'));
+});
+
+/* corchete de latencia en la fase "un turno" */
+(function(){
+  const ph=layout.find(x=>x.kind==='phase'&&/turno de conversación/.test(x.label));
+  if(!ph)return;
+  const band=layout.filter(x=>x.kind!=='phase'&&x.y>ph.y&&x.y<ph.end);
+  if(!band.length)return;
+  const y0=band[0].y+8, y1=band[band.length-1].y+8;
+  const x=ACT[2].x-40;
+  seq.appendChild(mk('line',{x1:x,y1:y0,x2:x,y2:y1,stroke:'var(--warn)','stroke-width':1.6}));
+  seq.appendChild(mk('line',{x1:x-5,y1:y0,x2:x+5,y2:y0,stroke:'var(--warn)','stroke-width':1.6}));
+  seq.appendChild(mk('line',{x1:x-5,y1:y1,x2:x+5,y2:y1,stroke:'var(--warn)','stroke-width':1.6}));
+  const cy=(y0+y1)/2;
+  const t=txt(x-9,cy,'latencia del turno','step-tx','middle');
+  t.setAttribute('fill','var(--warn)');
+  t.setAttribute('transform','rotate(-90 '+x+','+cy+') translate(0,-3)');
+})();
+
+/* ---------- 2. barras por turno ---------- */
+const DATA=[
+ {t:1,endpoint:905,llm:928,tts:308,total:2143,txt:'Hola, mi excompañero.',filler:603},
+ {t:2,endpoint:884,llm:3931,tts:278,total:5096,txt:'Cuéntame algo largo sobre ti…',filler:604},
+ {t:3,endpoint:657,llm:2029,tts:269,total:2958,txt:'¿Qué le estaba preguntando?',filler:603},
+ {t:4,endpoint:5,llm:402,tts:259,total:668,txt:'Okay, entiendo.',filler:604,vad:true},
+ {t:5,endpoint:947,llm:725,tts:267,total:1941,txt:'Nix, ¿me escuchas bien?',filler:603},
+ {t:6,endpoint:844,llm:554,tts:263,total:1664,txt:'¿Qué te había preguntado último?',filler:604},
+ {t:7,endpoint:683,llm:431,tts:272,total:1389,txt:'Okay, gracias. Ciao.',filler:604},
+ {t:8,endpoint:826,llm:569,tts:263,total:1662,txt:'Tiene el que me envías.',filler:605},
+ {t:9,endpoint:725,llm:594,tts:269,total:1591,txt:'Yo te dije chao…',filler:null,noFiller:true}
+];
+const bars=document.getElementById('bars');
+const BW=1220, BH=300, L=56, R=18, T=18, B=52;
+bars.setAttribute('viewBox','0 0 '+BW+' '+BH);
+const cw=(BW-L-R)/DATA.length, colW=Math.min(64,cw*0.52);
+const NOTE={
+ endpoint:'Tiempo desde que la persona deja de hablar hasta que AssemblyAI cierra el turno (end_of_turn). El turno 4 marcó 5 ms: es el VAD del servidor fallando, no el STT.',
+ llm:'Desde el cierre del turno hasta la respuesta de Groq. El turno 2 (3,93 s) disparó el hedge de respaldo.',
+ tts:'Desde que ElevenLabs recibe el texto hasta el primer byte de audio, por WebSocket multi-context.',
+ total:'Pausa percibida: fin de la voz de la persona → primer audio de Nix. Medianas por componente del turno 6: 844 + 554 + 263 ms.'
+};
+function maxOf(k){return Math.max.apply(null,DATA.map(d=>d[k]))*1.12;}
+function drawBars(k){
+  while(bars.firstChild)bars.removeChild(bars.firstChild);
+  const mx=maxOf(k), ph=BH-T-B;
+  const grid=5;
+  for(let i=0;i<=grid;i++){
+    const yy=T+ph-(ph*i/grid);
+    bars.appendChild(mk('line',{x1:L,y1:yy,x2:BW-R,y2:yy,stroke:'var(--line)', 'stroke-width':1}));
+    bars.appendChild(txt(L-10,yy+4,Math.round(mx*i/grid),'sub','end'));
+  }
+  bars.appendChild(txt(BW-R,T+ph+22,'ms','sub','end'));
+  DATA.forEach(function(d,i){
+    const x=L+cw*i+(cw-colW)/2;
+    const h=Math.max(2,(d[k]/mx)*ph);
+    const anomaly = (k==='endpoint'&&d.vad)||(k==='llm'&&d.llm>3000);
+    let fill = 'var(--stt)';
+    if(k==='llm') fill='var(--llm)';
+    if(k==='tts') fill='var(--tts)';
+    if(k==='total') fill='var(--warn)';
+    const node=mk('rect',{x:x,y:T+ph-h,width:colW,height:h,rx:3,fill:anomaly?'var(--bad)':fill,opacity:.92});
+    node.style.cursor='default';
+    bars.appendChild(node);
+    bars.appendChild(txt(x+colW/2,T+ph-h-7,d[k],'sub'));
+    bars.appendChild(txt(x+colW/2,BH-B+18,'T'+d.t,'sub'));
+  });
+  bars.appendChild(mk('line',{x1:L,y1:T+ph,x2:BW-R,y2:T+ph,stroke:'var(--line2)','stroke-width':1.4}));
+  document.getElementById('bars-note').textContent=NOTE[k];
+}
+drawBars('endpoint');
+document.querySelectorAll('#tabs button').forEach(function(b){
+  b.addEventListener('click',function(){
+    document.querySelectorAll('#tabs button').forEach(x=>x.setAttribute('aria-selected','false'));
+    b.setAttribute('aria-selected','true');
+    drawBars(b.dataset.k);
+  });
+});
+})();
+</script>
+</body>
+</html>

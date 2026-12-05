@@ -1,0 +1,12 @@
+# Versiones fijadas a las probadas en produccion (macOS, Python 3.9 + websockets 12).
+# audioop existe hasta Python 3.12: en 3.13+ desaparece y el VAD / plan B pcm_s16le se rompen.
+# Por eso la imagen base es python:3.12-slim y no el interprete del host (3.14).
+fastapi==0.128.0
+uvicorn==0.39.0
+websockets==12.0
+httpx==0.28.1
+python-dotenv==1.2.1
+twilio==9.10.0
+# Twilio envia application/x-www-form-urlencoded a /voice/*; sin esto FastAPI lanza
+# AssertionError: The `python-multipart` library must be installed to use form parsing.
+python-multipart==0.0.20

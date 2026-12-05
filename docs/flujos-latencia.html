@@ -1,0 +1,395 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Flujos de latencia · Nix Voice</title>
+<style>
+:root{
+  color-scheme:light;
+  --page:#f9f9f7; --surface:#fcfcfb; --ink:#0b0b0b; --ink2:#52514e; --muted:#898781;
+  --grid:#e1e0d9; --axis:#c3c2b7; --ring:rgba(11,11,11,.10); --wash:rgba(11,11,11,.05);
+  --s1:#2a78d6; --s2:#eb6834; --s3:#1baf7a; --s4:#eda100;
+  --ok:#006300;
+}
+@media (prefers-color-scheme:dark){
+  :root:where(:not([data-theme="light"])){
+    color-scheme:dark;
+    --page:#0d0d0d; --surface:#1a1a19; --ink:#f0efec; --ink2:#c3c2b7; --muted:#898781;
+    --grid:#2c2c2a; --axis:#383835; --ring:rgba(255,255,255,.10); --wash:rgba(255,255,255,.06);
+    --s1:#3987e5; --s2:#d95926; --s3:#199e70; --s4:#c98500; --ok:#0ca30c;
+  }
+}
+:root[data-theme="dark"]{
+  color-scheme:dark;
+  --page:#0d0d0d; --surface:#1a1a19; --ink:#f0efec; --ink2:#c3c2b7; --muted:#898781;
+  --grid:#2c2c2a; --axis:#383835; --ring:rgba(255,255,255,.10); --wash:rgba(255,255,255,.06);
+  --s1:#3987e5; --s2:#d95926; --s3:#199e70; --s4:#c98500; --ok:#0ca30c;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--page);color:var(--ink);font:15px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
+.wrap{max-width:1040px;margin:0 auto;padding:24px 16px 64px}
+header{display:flex;gap:12px;justify-content:space-between;align-items:flex-start;flex-wrap:wrap}
+h1{font-size:24px;line-height:1.2;margin:0 0 4px;font-weight:650}
+h2{font-size:16px;margin:0 0 4px;font-weight:650}
+.sub{color:var(--ink2);margin:0;max-width:62ch}
+.btn{font:inherit;color:var(--ink);background:var(--surface);border:1px solid var(--ring);border-radius:8px;padding:6px 12px;cursor:pointer}
+.btn:hover{background:var(--wash)}
+.card{background:var(--surface);border:1px solid var(--ring);border-radius:12px;padding:16px;margin-top:16px}
+.note{color:var(--ink2);font-size:13px}
+.badges{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px;font-size:13px;color:var(--ink2)}
+.tag{display:inline-block;border:1px solid var(--ring);border-radius:999px;padding:1px 9px;font-size:12px;color:var(--ink2);white-space:nowrap}
+.tag.med{color:var(--ok);border-color:currentColor}
+.tabs{display:flex;gap:8px;overflow-x:auto;padding-bottom:4px;margin-top:16px}
+.tab{flex:0 0 auto;text-align:left;font:inherit;color:var(--ink);background:var(--surface);border:1px solid var(--ring);border-radius:10px;padding:8px 12px;cursor:pointer;max-width:230px}
+.tab small{display:block;color:var(--ink2);font-size:12px}
+.tab:hover{background:var(--wash)}
+.tab[aria-selected="true"]{outline:2px solid var(--ink);outline-offset:-2px;background:var(--wash)}
+.hero{display:flex;gap:16px;align-items:baseline;flex-wrap:wrap}
+.hero .num{font-size:56px;line-height:1;font-weight:650}
+.hero .cap{color:var(--ink2);max-width:46ch}
+.delta{font-weight:600}
+.flow{display:flex;gap:8px;align-items:stretch;margin:16px 0;flex-wrap:wrap}
+.step{flex:1 1 150px;min-width:140px;border:1px solid var(--ring);border-radius:10px;padding:10px 12px;position:relative}
+.step .k{width:24px;height:4px;border-radius:2px;margin-bottom:8px}
+.step .t{font-weight:600;font-size:14px;line-height:1.3}
+.step .p{color:var(--ink2);font-size:12px;margin-top:2px}
+.step .v{font-size:20px;font-weight:650;margin-top:6px}
+.step .v span{font-size:13px;font-weight:500;color:var(--ink2)}
+.edge{align-self:center;color:var(--muted);font-size:18px}
+.end{flex:0 0 auto;align-self:center;color:var(--ink2);font-size:13px;max-width:92px;text-align:center}
+.bar{display:flex;gap:2px;height:28px;position:relative}
+.seg{flex:0 0 auto;border:0;padding:0 8px;border-radius:4px;display:flex;align-items:center;font:600 12px/1 system-ui,sans-serif;cursor:default;overflow:visible;white-space:nowrap}
+.seg:hover,.seg:focus-visible{filter:brightness(1.12);outline:2px solid var(--ink);outline-offset:1px}
+.axis{display:flex;justify-content:space-between;color:var(--muted);font-size:12px;margin-top:4px}
+.legend{display:flex;gap:16px;flex-wrap:wrap;margin:12px 0 0;font-size:13px;color:var(--ink2)}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+.tscroll{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:13px;margin-top:14px}
+th,td{padding:7px 8px;border-bottom:1px solid var(--grid);text-align:left;vertical-align:top}
+th{color:var(--ink2);font-weight:600}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
+tr.tot td{font-weight:650;border-bottom:0}
+.dot{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px}
+.cmp{margin-top:12px}
+.row{display:grid;grid-template-columns:200px 1fr;gap:12px;align-items:center;width:100%;text-align:left;font:inherit;color:var(--ink);background:none;border:0;border-radius:8px;padding:6px 8px;cursor:pointer}
+.row:hover{background:var(--wash)}
+.row[aria-pressed="true"]{background:var(--wash);outline:1px solid var(--axis)}
+.row .nm{font-size:13px;line-height:1.3}
+.row .nm small{display:block;color:var(--ink2)}
+.track{position:relative;height:20px}
+.track .bar{height:20px}
+.track .seg{padding:0}
+.tip{position:absolute;margin-left:6px;font-weight:650;font-size:13px;top:50%;transform:translateY(-50%);white-space:nowrap;font-variant-numeric:tabular-nums}
+.grid{position:absolute;inset:0;pointer-events:none}
+.grid b{position:absolute;top:-6px;bottom:-6px;width:1px;background:var(--grid)}
+.cmpaxis{position:relative;height:18px;margin:4px 8px 0 220px;color:var(--muted);font-size:12px}
+.cmpaxis span{position:absolute;transform:translateX(-50%);white-space:nowrap}
+.cmpaxis span:first-child{transform:none}
+.inputs{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px;margin-top:10px}
+label.f{display:block;font-size:13px;color:var(--ink2)}
+label.f input{display:block;width:100%;margin-top:4px;font:inherit;color:var(--ink);background:var(--page);border:1px solid var(--axis);border-radius:8px;padding:6px 8px}
+details{margin-top:12px}
+summary{cursor:pointer;color:var(--ink2);font-size:13px}
+.gl{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px;margin-top:10px}
+.gl div{border:1px solid var(--ring);border-radius:10px;padding:10px 12px;font-size:13px}
+.gl b{display:block;margin-bottom:2px;font-size:14px}
+#tt{position:fixed;z-index:10;pointer-events:none;background:var(--surface);color:var(--ink);border:1px solid var(--axis);border-radius:8px;padding:8px 10px;font-size:12px;box-shadow:0 4px 16px rgba(0,0,0,.18);max-width:260px;display:none}
+#tt .big{font-size:15px;font-weight:650}
+#tt .key{display:inline-block;width:12px;height:3px;border-radius:2px;margin-right:6px;vertical-align:middle}
+@media (max-width:640px){
+  .hero .num{font-size:44px}
+  .row{grid-template-columns:1fr}
+  .cmpaxis{margin-left:8px}
+  .hm{display:none}
+  .edge{display:none}
+  .step{flex:1 1 100%}
+  .end{max-width:none;flex:1 1 100%}
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <h1>Flujos de latencia · Nix Voice</h1>
+      <p class="sub">Tiempo desde que dejas de hablar hasta que Nix empieza a sonar: el flujo actual y cuatro alternativas, con la latencia y el porcentaje de cada componente.</p>
+    </div>
+    <button class="btn" id="theme" type="button" aria-label="Cambiar tema claro u oscuro">Tema</button>
+  </header>
+
+  <div class="badges">
+    <span><span class="tag med">medido</span> de llamadas reales del 21-nov-2026 (Twilio actual) y de pruebas con 14 turnos de tu voz (AssemblyAI, ElevenLabs); edge-tts, medido desde el Mac.</span>
+    <span><span class="tag">supuesto</span> valor que aún no se midió: edítalo abajo y todo se recalcula.</span>
+  </div>
+
+  <div class="tabs" role="tablist" aria-label="Escenarios" id="tabs"></div>
+
+  <section class="card" aria-live="polite">
+    <div class="hero">
+      <div class="num" id="heroNum"></div>
+      <div class="cap"><div id="heroCap"></div><div class="delta" id="heroDelta"></div></div>
+    </div>
+    <p class="note" id="desc" style="margin:8px 0 0"></p>
+
+    <div class="flow" id="flow"></div>
+
+    <div class="bar" id="bar" role="img" aria-label="Reparto del tiempo por componente"></div>
+    <div class="axis"><span>0 s</span><span id="axisEnd"></span></div>
+    <div class="legend" id="legend"></div>
+
+    <div class="tscroll"><table id="tbl">
+      <thead><tr><th>Componente</th><th class="hm">Proveedor</th><th class="n">Latencia</th><th class="n">%</th><th>Origen</th><th>Rango observado</th></tr></thead>
+      <tbody></tbody>
+    </table></div>
+    <p class="note" id="warn" style="margin:10px 0 0"></p>
+  </section>
+
+  <section class="card">
+    <h2>Comparación de los cinco flujos</h2>
+    <p class="note" style="margin:0">Misma escala en todas las barras. Haz clic en una fila para ver su detalle arriba.</p>
+    <div class="cmp" id="cmp"></div>
+    <div class="cmpaxis" id="cmpAxis" aria-hidden="true"></div>
+    <details><summary>Ver como tabla</summary>
+      <div class="tscroll"><table id="cmpTbl"><thead><tr><th>Escenario</th><th class="n">Total</th><th class="n">Reconocimiento</th><th class="n">Servidor + LLM</th><th class="n">Voz</th><th class="n">Transporte</th></tr></thead><tbody></tbody></table></div>
+    </details>
+  </section>
+
+  <section class="card">
+    <h2>Supuestos editables (aún sin medir)</h2>
+    <p class="note" style="margin:0">Cámbialos para ver cuánto mueve cada uno el total. Solo afectan a los escenarios que los usan.</p>
+    <div class="inputs">
+      <label class="f">Transporte de Media Streams, ida y vuelta, ms (C, D, E)
+        <input type="number" min="0" step="50" id="a_ws"></label>
+      <label class="f">Twilio descarga el audio con Play, ms (solo B)
+        <input type="number" min="0" step="50" id="a_play"></label>
+    </div>
+    <p style="margin:12px 0 0"><button class="btn" id="reset" type="button">Restablecer valores</button></p>
+  </section>
+
+  <section class="card">
+    <h2>Qué es cada pieza</h2>
+    <div class="gl">
+      <div><b>Twilio Gather</b>Función de Twilio: escucha por ti, decide cuándo terminaste y te manda el texto ya transcrito. Es lo que usa hoy el sistema. Tú no controlas el corte de frase.</div>
+      <div><b>Twilio Media Streams</b>Función de Twilio: te manda el audio crudo de la llamada en tiempo real por una conexión continua. Con ella, la transcripción y la voz las haces tú con otros proveedores.</div>
+      <div><b>AssemblyAI · 3.7 realtime</b>Proveedor elegido de voz a texto en streaming (modo balanced). Transcribe mientras hablas y marca el fin de frase. Medido: 0,64 s de mediana. Reemplaza el reconocimiento de Twilio, la parte más lenta hoy (2,7 s).</div>
+      <div><b>Respaldos de voz a texto</b>Deepgram Nova-3 (0,42 s) y ElevenLabs Scribe v3 Live (0,55 s). Sus configuraciones quedaron guardadas en <code>docs/stt-proveedores.md</code> para rotar de proveedor si hace falta.</div>
+      <div><b>Groq · gpt-oss-120b</b>El «cerebro»: genera la respuesta de Nix. Ya está en uso, con ~0,5 a 0,7 s medidos.</div>
+      <div><b>ElevenLabs · flash v2.5</b>Texto a voz. Voz elegida: configurable con ELEVENLABS_VOICE_ID. Menor latencia y la mitad de costo que multilingual v2.</div>
+      <div><b>Polly · edge-tts</b>Polly es la voz de Amazon que Twilio usa hoy en <code>Say</code>. edge-tts es una voz gratuita de Microsoft, no oficial, con voces peruanas, pero más lenta.</div>
+    </div>
+    <p class="note" style="margin:12px 0 0">Esta página no incluye costos por minuto ni la calidad percibida de la voz. Las latencias de los proveedores se midieron desde el Mac, no desde Twilio en vivo. Los porcentajes se redondean y pueden no sumar exactamente 100.</p>
+  </section>
+</div>
+<div id="tt" role="tooltip"></div>
+
+<script>
+"use strict";
+const CAT = {
+  stt:{name:"Reconocimiento de voz", v:"--s1", ink:"#ffffff"},
+  llm:{name:"Servidor + LLM",        v:"--s2", ink:"#ffffff"},
+  tts:{name:"Voz (TTS)",             v:"--s3", ink:"#ffffff"},
+  net:{name:"Transporte / red",      v:"--s4", ink:"#0b0b0b"}
+};
+const DEF = {a_ws:150, a_play:200};
+let A = {...DEF};
+
+// ms: número fijo (medido) o {a:"id"} (supuesto editable)
+const SC = [
+ {id:"A", name:"Actual", sub:"Gather + Polly", desc:"Lo que corre hoy: Twilio escucha y transcribe, tu servidor consulta a Groq, y Twilio responde con la voz Polly.",
+  comps:[
+   {t:"Corte de frase + reconocimiento", p:"Twilio Gather (es-PE)", c:"stt", ms:2700, r:"2,6–2,8 s", n:"speech_timeout=1 y enhanced=false no lo cambiaron."},
+   {t:"Servidor + LLM", p:"FastAPI + Groq gpt-oss-120b", c:"llm", ms:600, r:"0,5–0,7 s"},
+   {t:"Voz", p:"Twilio · Polly Mia", c:"tts", ms:450, r:"0,4–0,5 s"}]},
+ {id:"B", name:"Gather + ElevenLabs", sub:"audio por Play", desc:"Mantiene Gather, pero la voz sale de ElevenLabs: el servidor genera el audio completo, lo publica y Twilio lo descarga. Es más lento que el actual.",
+  comps:[
+   {t:"Corte de frase + reconocimiento", p:"Twilio Gather (es-PE)", c:"stt", ms:2700, r:"2,6–2,8 s"},
+   {t:"Servidor + LLM", p:"FastAPI + Groq gpt-oss-120b", c:"llm", ms:600, r:"0,5–0,7 s"},
+   {t:"Generar el audio completo", p:"ElevenLabs flash v2.5 · Vanessa", c:"tts", ms:800, r:"0,73–0,86 s", n:"Medido con frases de 113 a 143 caracteres."},
+   {t:"Twilio descarga el audio (Play)", p:"Twilio ← tu servidor (ngrok)", c:"net", ms:{a:"a_play"}}]},
+ {id:"C", name:"Streams + AssemblyAI", sub:"ElevenLabs flash (elegida)", desc:"Media Streams: Twilio manda el audio en vivo, AssemblyAI transcribe y marca el fin de frase, Groq responde y ElevenLabs flash habla. Reconocimiento y voz ya elegidos.",
+  comps:[
+   {t:"Reconocimiento en streaming", p:"AssemblyAI 3.7 realtime · balanced", c:"stt", ms:640, r:"0,51–1,05 s", n:"Incluye el corte de frase y la transcripción final. Medido con 14 turnos. Respaldos: Deepgram 0,42 s, ElevenLabs Scribe 0,55 s."},
+   {t:"LLM", p:"Groq gpt-oss-120b", c:"llm", ms:600, r:"0,5–0,7 s", n:"Incluye el servidor; con streaming de audio podría bajar, sin medir."},
+   {t:"Voz (primer audio)", p:"ElevenLabs flash v2.5 · Vanessa", c:"tts", ms:550, r:"0,48–0,68 s", n:"Medido en la salida de teléfono (ulaw 8 kHz)."},
+   {t:"Transporte Media Streams", p:"Twilio ↔ tu servidor", c:"net", ms:{a:"a_ws"}}]},
+ {id:"D", name:"Streams + AssemblyAI", sub:"ElevenLabs multilingual", desc:"Igual que C, pero con el modelo multilingual v2: algo más natural en la entonación, el doble de costo y más lento en el primer audio.",
+  comps:[
+   {t:"Reconocimiento en streaming", p:"AssemblyAI 3.7 realtime · balanced", c:"stt", ms:640, r:"0,51–1,05 s", n:"Incluye el corte de frase y la transcripción final. Medido con 14 turnos. Respaldos: Deepgram 0,42 s, ElevenLabs Scribe 0,55 s."},
+   {t:"LLM", p:"Groq gpt-oss-120b", c:"llm", ms:600, r:"0,5–0,7 s"},
+   {t:"Voz (primer audio)", p:"ElevenLabs multilingual v2 · Vanessa", c:"tts", ms:940, r:"0,78–1,09 s"},
+   {t:"Transporte Media Streams", p:"Twilio ↔ tu servidor", c:"net", ms:{a:"a_ws"}}]},
+ {id:"E", name:"Streams + AssemblyAI", sub:"edge-tts (gratis)", desc:"Igual que C, pero con la voz gratuita de Microsoft (voces es-PE). No gasta créditos de voz, pero tarda más en empezar a sonar. No es un servicio oficial.",
+  comps:[
+   {t:"Reconocimiento en streaming", p:"AssemblyAI 3.7 realtime · balanced", c:"stt", ms:640, r:"0,51–1,05 s", n:"Incluye el corte de frase y la transcripción final. Medido con 14 turnos. Respaldos: Deepgram 0,42 s, ElevenLabs Scribe 0,55 s."},
+   {t:"LLM", p:"Groq gpt-oss-120b", c:"llm", ms:600, r:"0,5–0,7 s"},
+   {t:"Voz (primer audio)", p:"edge-tts · es-PE-CamilaNeural", c:"tts", ms:1200, r:"0,90–1,45 s", n:"Medido con una frase de 75 caracteres; falta convertir a 8 kHz."},
+   {t:"Transporte Media Streams", p:"Twilio ↔ tu servidor", c:"net", ms:{a:"a_ws"}}]}
+];
+
+const $ = id => document.getElementById(id);
+const val = c => typeof c.ms === "number" ? c.ms : A[c.ms.a];
+const total = s => s.comps.reduce((x,c)=>x+val(c),0);
+const fs = ms => { const t=(Math.round(ms/10)/100).toString().replace(".",","); return t; };
+const pct = (ms,tot) => Math.round(ms/tot*100);
+let sel = "A";
+const base = () => total(SC[0]);
+
+function el(tag, cls, text){ const e=document.createElement(tag); if(cls) e.className=cls; if(text!=null) e.textContent=text; return e; }
+function color(c){ return "var("+CAT[c].v+")"; }
+
+/* tooltip */
+const tt = $("tt");
+function showTip(e, c, tot){
+  tt.textContent = "";
+  const big = el("div","big", fs(val(c))+" s · "+pct(val(c),tot)+" %");
+  const row = el("div"); const k = el("span","key"); k.style.background = color(c.c);
+  row.append(k, document.createTextNode(c.t));
+  const pr = el("div",null,c.p); pr.style.color="var(--ink2)";
+  const og = el("div",null,(typeof c.ms==="number"?"Medido":"Supuesto editable")+(c.r?" · rango "+c.r:""));
+  og.style.color="var(--ink2)";
+  tt.append(big,row,pr,og);
+  if(c.n){ const n=el("div",null,c.n); n.style.cssText="color:var(--ink2);margin-top:4px"; tt.append(n); }
+  tt.style.display="block";
+  const r = (e.currentTarget||e.target).getBoundingClientRect();
+  const x = e.clientX ? e.clientX : r.left + r.width/2;
+  const y = e.clientY ? e.clientY : r.top;
+  const w = tt.offsetWidth, h = tt.offsetHeight;
+  tt.style.left = Math.max(8, Math.min(innerWidth-w-8, x+12))+"px";
+  tt.style.top  = Math.max(8, y-h-12 < 8 ? y+16 : y-h-12)+"px";
+}
+function hideTip(){ tt.style.display="none"; }
+function bindSeg(node, c, tot){
+  node.addEventListener("pointermove", e=>showTip(e,c,tot));
+  node.addEventListener("pointerleave", hideTip);
+  node.addEventListener("focus", e=>showTip(e,c,tot));
+  node.addEventListener("blur", hideTip);
+}
+
+function segment(c, tot, maxMs, tall){
+  const w = val(c)/maxMs*100;
+  const b = el(tall ? "button" : "div","seg");
+  if(tall) b.type="button";
+  b.style.width="calc("+w+"% - 2px)"; b.style.background=color(c.c); b.style.color=CAT[c.c].ink;
+  if(tall) b.setAttribute("aria-label", c.t+": "+fs(val(c))+" segundos, "+pct(val(c),tot)+" por ciento");
+  bindSeg(b,c,tot);
+  return b;
+}
+function labelFit(bar, tot, maxMs, comps){
+  // imprime el % dentro del bloque solo si cabe con holgura
+  const W = bar.getBoundingClientRect().width;
+  [...bar.children].forEach((b,i)=>{
+    const px = W*val(comps[i])/maxMs - 2;
+    b.textContent = px >= 50 ? pct(val(comps[i]),tot)+" %" : "";
+  });
+}
+
+function renderTabs(){
+  const t = $("tabs"); t.textContent="";
+  SC.forEach(s=>{
+    const b = el("button","tab"); b.type="button"; b.setAttribute("role","tab");
+    b.setAttribute("aria-selected", s.id===sel);
+    b.append(document.createTextNode(s.id+" · "+s.name), el("small",null,s.sub+" — "+fs(total(s))+" s"));
+    b.addEventListener("click",()=>{sel=s.id; render();});
+    t.append(b);
+  });
+}
+
+function render(){
+  const s = SC.find(x=>x.id===sel), tot = total(s), b0 = base();
+  renderTabs();
+  $("heroNum").textContent = fs(tot)+" s";
+  $("heroCap").textContent = "desde que dejas de hablar hasta que Nix empieza a sonar";
+  const d = tot-b0;
+  const de = $("heroDelta");
+  de.textContent = s.id==="A" ? "Referencia: lo que sientes hoy" :
+    (d<0 ? "▼ "+fs(-d)+" s menos que el actual ("+Math.round(-d/b0*100)+" %)" : d>0 ? "▲ "+fs(d)+" s más que el actual (+"+Math.round(d/b0*100)+" %)" : "Igual que el actual");
+  de.style.color = s.id==="A" ? "var(--ink2)" : (d<0 ? "var(--ok)" : d>0 ? "var(--s2)" : "var(--ink2)");
+  $("desc").textContent = s.desc;
+
+  // flujo
+  const f = $("flow"); f.textContent="";
+  s.comps.forEach((c,i)=>{
+    if(i>0) f.append(el("div","edge","→"));
+    const st = el("div","step"); const k = el("div","k"); k.style.background=color(c.c);
+    const v = el("div","v",fs(val(c))+" s"); v.append(" ",el("span",null,"· "+pct(val(c),tot)+" %"));
+    st.append(k, el("div","t",c.t), el("div","p",c.p), v);
+    f.append(st);
+  });
+
+  // barra
+  const bar = $("bar"); bar.textContent="";
+  s.comps.forEach(c=>bar.append(segment(c,tot,tot,true)));
+  labelFit(bar,tot,tot,s.comps);
+  $("axisEnd").textContent = fs(tot)+" s";
+
+  // leyenda por categoría (identidad, no solo color)
+  const lg = $("legend"); lg.textContent="";
+  [...new Set(s.comps.map(c=>c.c))].forEach(k=>{
+    const i = el("span"); const sw = el("i"); sw.style.background=color(k); i.append(sw, document.createTextNode(CAT[k].name)); lg.append(i);
+  });
+
+  // tabla
+  const tb = $("tbl").querySelector("tbody"); tb.textContent="";
+  s.comps.forEach(c=>{
+    const tr = el("tr");
+    const td0 = el("td"); const dot = el("span","dot"); dot.style.background=color(c.c); td0.append(dot, document.createTextNode(c.t));
+    const og = el("td"); og.append(el("span","tag"+(typeof c.ms==="number"?" med":""), typeof c.ms==="number"?"medido":"supuesto"));
+    tr.append(td0, el("td","hm",c.p), el("td","n",fs(val(c))+" s"), el("td","n",pct(val(c),tot)+" %"), og, el("td",null,c.r||"—"));
+    tb.append(tr);
+  });
+  const tr = el("tr","tot"); tr.append(el("td",null,"Total"),el("td"),el("td","n",fs(tot)+" s"),el("td","n","100 %"),el("td"),el("td"));
+  tb.append(tr);
+  const hasA = s.comps.some(c=>typeof c.ms!=="number");
+  $("warn").textContent = hasA ? "Este total mezcla valores medidos y supuestos: trátalo como una estimación hasta medir los supuestos." :
+    "Todos los valores de este escenario son medidos.";
+
+  renderCmp();
+}
+
+function renderCmp(){
+  const MAX = Math.max(4500, ...SC.map(total));
+  const box = $("cmp"); box.textContent="";
+  SC.forEach(s=>{
+    const tot = total(s);
+    const r = el("button","row"); r.type="button"; r.setAttribute("aria-pressed", s.id===sel);
+    const nm = el("div","nm"); nm.append(document.createTextNode(s.id+" · "+s.name), el("small",null,s.sub));
+    const tr = el("div","track");
+    const g = el("div","grid"); for(let i=1;i*1000<=MAX;i++){ const l=el("b"); l.style.left=(i*1000/MAX*100)+"%"; g.append(l);} tr.append(g);
+    const bar = el("div","bar"); bar.style.width = (tot/MAX*100)+"%";
+    s.comps.forEach(c=>{ const sg=segment(c,tot,tot,false); bar.append(sg); });
+    tr.append(bar);
+    const tip = el("span","tip",fs(tot)+" s"); tip.style.left=(tot/MAX*100)+"%"; tr.append(tip);
+    r.append(nm,tr);
+    r.setAttribute("aria-label", s.id+" · "+s.name+" ("+s.sub+"): total "+fs(tot)+" segundos. Ver detalle");
+    r.addEventListener("click",()=>{ sel=s.id; render(); window.scrollTo({top:0,behavior:"smooth"}); });
+    box.append(r);
+  });
+  const ax = $("cmpAxis"); ax.textContent="";
+  for(let i=0;i*1000<=MAX;i++){ const t=el("span",null,i+" s"); t.style.left=(i*1000/MAX*100)+"%"; ax.append(t); }
+  const tb = $("cmpTbl").querySelector("tbody"); tb.textContent="";
+  SC.forEach(s=>{
+    const by = k => s.comps.filter(c=>c.c===k).reduce((x,c)=>x+val(c),0);
+    const tr = el("tr"); tr.append(el("td",null,s.id+" · "+s.name+" ("+s.sub+")"), el("td","n",fs(total(s))+" s"));
+    ["stt","llm","tts","net"].forEach(k=>tr.append(el("td","n", by(k)?fs(by(k))+" s":"—")));
+    tb.append(tr);
+  });
+}
+
+/* supuestos */
+["a_ws","a_play"].forEach(id=>{
+  const i=$(id); i.value=A[id];
+  i.addEventListener("input",()=>{ const v=parseInt(i.value,10); A[id]=isNaN(v)||v<0?0:v; render(); });
+});
+$("reset").addEventListener("click",()=>{ A={...DEF}; Object.keys(A).forEach(k=>$(k).value=A[k]); render(); });
+
+/* tema */
+$("theme").addEventListener("click",()=>{
+  const r=document.documentElement, dark = r.dataset.theme ? r.dataset.theme==="dark" : matchMedia("(prefers-color-scheme:dark)").matches;
+  r.dataset.theme = dark ? "light" : "dark"; render();
+});
+addEventListener("resize",()=>render());
+render();
+</script>
+</body>
+</html>
